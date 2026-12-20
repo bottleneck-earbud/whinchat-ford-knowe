@@ -33,9 +33,9 @@ Y is up and the object keeps its real orientation: it stands on its base as it d
 axis so the side the photo shows faces +Z, with the same left-right direction. Keep a lean or diagonal only when the
 object itself lies, leans or runs diagonally in the photo; never tilt or rotate the whole object to copy the photo's
 camera angle, because the judge's cameras are fixed.
-- A long object shown from the side runs along X, not toward the
+- A long object shown from the side (car, boat, train, shoe, knife, animal in profile) runs along X, not toward the
   camera.
-- A thin flat object shown face-on turns that face toward +Z.
+- A thin flat object shown face-on (plate, tray, clock, sign, coin, book cover) turns that face toward +Z.
 - An object whose height is under half its width or depth is tilted 15 degrees toward the cameras automatically, except
   a long thin one (narrow side under a quarter of its long side), which stays level. Do not add or correct that tilt.
 - Scale only uniformly: set each part's proportions in its own geometry, never with a non-uniform scale on the whole
@@ -45,23 +45,23 @@ _GUIDANCE_CHAIN = """## How to build it
 
 - Reconstruct only the main object; ignore background, ground, shadows and reflections.
 - Match the silhouette and proportions first (estimate each part relative to the largest dimension), then
-  reproduce counts of repeated features exactly.
-- Reconstruct every visible feature in the photo, including each
+  reproduce counts of repeated features exactly (legs, spokes, ribs, buttons, numerals, windows...).
+- Be thorough: aim for 6,000 to 8,000 tokens of code. Spend that on what the photo shows: every
   distinct part, accurate profiles, bevels, rims, seams, handles, holes, feet, and printed patterns or labels (a small
   DataTexture on the right face). Use helper functions and loops, so the length goes into detail and not repetition.
 - Copy the details a viewer would name first: visible text and logos letter by letter, rows of stones, chain links,
   foot caps, zippers, mesh and weave, and the colors of parts seen through windows.
 - Match colors from the image as hex values, keeping their hue and saturation; do not wash them out. Between two
   shades, take the deeper one in the bright light, but avoid near-black: use at least about #2a2a2a for black parts.
-- Metals: metalness about 0.5-0.6, low roughness and a light base color.
+- Metals: metalness about 0.5-0.6, low roughness and a light base color (silver around #c0c0c0, gold around #d4a64a).
 - Glass and clear plastic: transparent: true with opacity 0.35-0.6, a visible tint and visible rims, so the object
   stays visible on a white background.
 - Use smooth, well-tessellated forms for organic shapes (LatheGeometry profiles, scaled spheres, CapsuleGeometry,
   TubeGeometry along CatmullRomCurve3, ExtrudeGeometry with bevels) and crisp primitives for hard surfaces. Lathe and
   Shape points are THREE.Vector2; tube paths use THREE.Vector3.
-- Openings need real wall thickness: a lathe profile that walks up the outside, across the
+- Openings (cups, bowls, pots, tubes) need real wall thickness: a lathe profile that walks up the outside, across the
   rim and back down the inside, or Shape holes for extrusions. A dark patch is not a hole.
-- Thin parts need a visible thickness that remains clear in the rendered views.
+- Thin parts (wires, rods, frames, straps) need a visible thickness of at least about 1% of the object's size.
 - Wheels turn with their axle: on a vehicle shown from the side (axles along Z), tori keep their default orientation
   and cylinders need rotation.x = Math.PI / 2; on a vehicle facing +Z (axles along X), tori need
   rotation.y = Math.PI / 2 and cylinders rotation.z = Math.PI / 2.
@@ -69,7 +69,7 @@ _GUIDANCE_CHAIN = """## How to build it
   materials, use InstancedMesh for repeats, and keep each DataTexture at most 512x512. Per-pixel texture loops stay
   cheap: use at most 256x256 when each pixel does more than a few operations, no Math.exp or Math.pow and no nested
   blending loops per pixel, and precompute curves and noise into small tables. Geometry with a map needs UVs.
-- Parenthesize exponentiation before applying a unary minus or plus.
+- Never put a unary minus or plus directly before ** (-x ** 2 is a syntax error); write -(x ** 2).
 - Fully deterministic code only."""
 
 GENERATE_CHAIN = "\n\n".join([
@@ -80,9 +80,8 @@ GENERATE_CHAIN = "\n\n".join([
     _GUIDANCE_CHAIN,
 ])
 
-
 _SLANT_ANCHOR = "- Scale only uniformly:"
-_SLANT = ("- A long thin object that itself runs diagonally across the photo\n"
+_SLANT = ("- A long thin object that itself runs diagonally across the photo (a utensil, tool, rod, tube or handheld device)\n"
           "  keeps the slant the photo shows. Build it along X as above, then turn the whole object about the Z axis by the\n"
           "  angle its long axis makes with the horizontal in the photo, so the end that is higher in the photo is higher in\n"
           "  the model too, on the same side. Do not slant an object the photo shows level or upright.\n")
@@ -121,9 +120,14 @@ code), then exactly one ```javascript fenced code block with the complete improv
 Current module:
 {source}"""
 
-PLAYBOOK = ("\n\nAlign each important part with the reference. Match its orientation, position, size and outline. "
-            "Preserve visible details and lettering. Check colour, brightness and surface finish before adding detail. "
-            "Do not invent features hidden in the reference.")
+PLAYBOOK = (
+    "\n\nWhat matters most when the model is compared with the photo, in this order. Use it to choose what to fix now:\n"
+    "- First: put each key part where the photo has it and at the photo's angle. Even a small shift or a slightly wrong "
+    "tilt of a key part shows, so move and turn parts boldly until they line up with the photo.\n"
+    "- Next: give a key part its photo size when it is plainly off. When in doubt stay a little smaller, not bigger.\n"
+    "- Avoid: a part the photo does not show, deleting a part the photo has, a simplified pattern or print, a shifted "
+    "hue, a washed-out color, a changed lightness, more shine or metal than the photo.\n"
+    "- Spend no edit on tiny parts that hardly show at the size of the photo.")
 
 REWRITE_FOCUS = {
     "": "",
@@ -194,14 +198,14 @@ Module:
 
 
 def speed_repair(loops: list[tuple[str | None, int]], source: str) -> str:
-
-
+    """The speed repair's request text: the heaviest pixel loops (function name, pixels per run of generate()) and the
+    module."""
     lines = [f"- the loop in {name or 'the main function'}: about {pixels:,} pixel passes" for name, pixels in loops]
     return SPEED_REPAIR.format(loops="\n".join(lines) if lines else "- (see the texture functions)", source=source)
 
 
 def vertex_repair(count: int, limit: int, goal: int, source: str) -> str:
-
+    """The vertex repair's request text: the counted vertices, the cap, the count to reach and the share to cut."""
     return VERTEX_REPAIR.format(count=count, limit=limit, goal=goal, cut=(100 * (count - goal) + count - 1) // count,
                                 source=source)
 
@@ -289,8 +293,8 @@ code), then edits to the current module, not a new module, as one or more blocks
 >>>>>>> REPLACE
 Copy the SEARCH lines character for character, with their indentation, and take enough of them that they occur only
 once in the module. Blocks are applied one after another. An empty replacement deletes the lines. To add code, put the
-line just before it in SEARCH and repeat that line at the top of the replacement. If most of the module has to change,
-return the complete module in exactly one ```javascript fenced
+line just before it in SEARCH and repeat that line at the top of the replacement. If most of the module has to change
+(the whole pose or the overall proportions), return the complete module in exactly one ```javascript fenced
 code block instead of blocks.''')
 assert REWRITE_PATCH != REWRITE
 _RETURN_ONLY = "Return only the JavaScript module: no Markdown fences, no explanation."
@@ -409,8 +413,9 @@ FO_NEW = ("- This object is a thin flat piece that the photo shows face-on: buil
           "  toward +Z, as the line above says, even when the photo shows it lying on a surface seen from above. No tilt is\n"
           "  added to it.")
 FO_SYSTEM = "You look at one product photo and answer one question about the object in it, in the JSON format asked for."
-FO_USER = ("Does the photo show the broad face of one rigid, flat, thin object with no substantial depth, "
-           "flexible surface or raised sides? Answer yes or no.")
+FO_USER = ("Is the main object one rigid thin flat piece whose broad face the photo shows, such as a disc, plate, coin, "
+           "washer, gear, lid, badge, tile or glass pane? A coiled rope or cable, a mattress, cushion, rug, mat, book, box, "
+           "bowl, tray with raised sides, or vehicle is not. Answer yes or no.")
 
 
 def fo_schema() -> dict:
@@ -426,11 +431,9 @@ def tr_schema() -> dict:
         "type": "object", "additionalProperties": False, "required": ["texts"],
         "properties": {"texts": {"type": "array", "items": item}}}}}
 
-
 DRAFT_GUARD = ("Keep the module compact and finish it: never type out long lists of coordinates, outlines or data "
                "(map or coastline outlines, contours, point clouds, glyph paths, pixel tables). Build such patterns "
                "from a few procedural curves, loops, noise or a short table of at most about 30 points.")
-
 
 REWRITE_FOCUS["materials_m"] = REWRITE_FOCUS["materials"].replace(
     " Keep the geometry as it is.",
@@ -440,10 +443,7 @@ REWRITE_FOCUS["materials_m"] = REWRITE_FOCUS["materials"].replace(
     "Keep the geometry as it is.", 1)
 assert REWRITE_FOCUS["materials_m"] != REWRITE_FOCUS["materials"]
 
-
 REWRITE_FOCUS["shapekc"] = "\n\nIn this rewrite, spend most of your effort on items 1 and 2: pose, silhouette and proportions, and add any major part that is missing. At the same time keep every part's color and material matching the target: keep colors that already match exactly, and correct any color, metal or transparency that plainly differs from the target."
-
-
 
 FAC_DOC = """
 
@@ -464,7 +464,7 @@ Materials and surfaces (judges see fine surface detail: give every visible mater
   variation; `opacity` < 1 = transparent; `side: 'double'` for open thin sheets; `clearcoat` (0-1) for glossy
   lacquer/ceramic; `map` = your own DataTexture instead of a kind.
 - `F.paint(size, bgColor, (set, rect, disc, n) => {...})` -> DataTexture for labels, prints, dials, logos: `set(x, y, hex)`,
-  `rect(x0, y0, x1, y1, hex)`, `disc(cx, cy, r, hex)`; pixel y runs downward. Pass the map to the material.
+  `rect(x0, y0, x1, y1, hex)`, `disc(cx, cy, r, hex)`; pixel y runs downward. Use with `F.mat(0xffffff, {map})`.
 - `F.tex(kind, {color, color2, size, repeat, scale})` -> {map, bump} if you need the raw textures. Texture memory is
   limited (4 MB): each kind at the default size 256 costs 0.5 MB, so use at most about six textured kinds, `size: 128` for small parts.
 
@@ -479,15 +479,15 @@ Geometry (all return BufferGeometry with UVs and normals):
   rims, straps); r may be a function t -> radius (0..1 along the tube) for tapering.
 - `F.loft([{y, w, d, r, x, z}, ...], n)` smooth body through stacked rounded-rectangle cross-sections (bodies, bottles,
   shoes, seats, hulls, handles); r = corner radius of each section.
-- `F.blob(sx, sy, sz, amp, seed)` organic ellipsoid with noise bumps.
+- `F.blob(sx, sy, sz, amp, seed)` organic ellipsoid with noise bumps (rocks, food, animal parts, foliage clumps).
 - `F.deform(geometry, (v, i) => {...})` displace vertices of any well-segmented geometry (bend, taper, twist, dent, wave).
 - `F.noise(x, y, seed)`, `F.fbm(x, y, seed, octaves)`, `F.hash(x, y, seed)` deterministic 0..1 noise for your own code.
 
 Placement:
 - `F.add(parent, geometryOrMesh, material, [x, y, z], [rx, ry, rz], scale)` -> Mesh added to parent.
-- `F.rod(a, b, r, material, r2)` -> cylinder Mesh from point a to point b; add it yourself.
+- `F.rod(a, b, r, material, r2)` -> cylinder Mesh from point a to point b (legs, spokes, struts, pins); add it yourself.
 - `F.group(parent, [x, y, z], [rx, ry, rz])` -> Group. `F.repeat(parent, geometry, material, n, (i, dummy) => {...})` one
-  InstancedMesh: set dummy.position/rotation/scale per copy.
+  InstancedMesh: set dummy.position/rotation/scale per copy (bolts, buttons, slats, keys, studs, stones).
   `F.ring(parent, geometry, material, n, radius, y, a0)` n copies around the Y axis facing out.
 - `F.seam(parent, [[x, y, z], ...], width, color)` thin dark groove/stitch/panel-gap line along points."""
 

@@ -78,6 +78,11 @@ def _locate(lines: list[str], number: int, start: str) -> int | None:
     return None
 
 
+def finished_lines(reply: str) -> int:
+    """How many complete line edits a reply holds, also when it stops in the middle of the next one."""
+    return len(_RANGE.findall(reply or ""))
+
+
 def apply_lines(code: str, reply: str, extract_full) -> PatchResult:
     """Edits given as line ranges of `code`. All numbers refer to `code` as it was sent. A reply without any goes to apply."""
     found = _RANGE.findall(reply or "")

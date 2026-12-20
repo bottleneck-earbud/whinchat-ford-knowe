@@ -1255,6 +1255,8 @@ class Pipeline:
                     self.oc_prev.pop(call.oc_kind, None)
             elif hasattr(call, "oc_kind") and call.model == SOL and call.effort != "max":
                 self.oc_prev[call.oc_kind] = int(getattr(usage, "output_tokens", 0) or 0)
+            if result.status != "completed" and call.model == LATE and call.request_id in self.capped and patch.finished_lines(result.output_text):
+                return result
             return result if result.status == "completed" else None
         except APIConnectionError as error:
             raise

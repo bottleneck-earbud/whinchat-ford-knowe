@@ -4,7 +4,7 @@ Compact reference for code-generation LLMs. Every rule here is enforced by stati
 
 ## Function signature
 
-Declare the default export as a synchronous function called `generate` with the single parameter `THREE`.
+Declare the default export as a synchronous function called `generate` with the single parameter `THREE`. It returns the root group.
 
 - The module must have exactly **one** export: the default function.
 - The function must be **synchronous** (no `async`, no returning a Promise).
@@ -56,7 +56,7 @@ Everything accessed via `THREE.X` is checked against this allowlist. Anything no
 
 **Materials:** `MeshStandardMaterial`, `MeshPhysicalMaterial`, `MeshBasicMaterial`, `PointsMaterial`, `LineBasicMaterial`, `LineDashedMaterial`.
 
-Material / object pairing is **not enforced by the validator** but it matters for what renders. Use mesh materials (`MeshStandardMaterial` / `MeshPhysicalMaterial` / `MeshBasicMaterial`) on `Mesh` and `InstancedMesh`. Use `PointsMaterial` on `Points`. Use `LineBasicMaterial` or `LineDashedMaterial` on `Line` and `LineSegments`. Mis-pairings pass validation but render incorrectly, costing VLM judging points.
+Material / object pairing is **not enforced by the validator** but it matters for what renders. Use mesh materials (`MeshStandardMaterial` / `MeshPhysicalMaterial` / `MeshBasicMaterial`) on `Mesh` and `InstancedMesh`. Use `PointsMaterial` on `Points`. Use `LineBasicMaterial` or `LineDashedMaterial` on `Line` and `LineSegments`. Mis-pairings pass validation but render incorrectly (such as `Mesh` with `PointsMaterial` draws nothing because mesh shaders don't set `gl_PointSize`), costing VLM judging points.
 
 **Textures:** `DataTexture` only. Data must be generated procedurally in code.
 
@@ -76,7 +76,9 @@ These identifiers are rejected anywhere in the code (even as local variable name
 
 Prohibited Three.js APIs: any loader (`GLTFLoader`, `TextureLoader`, etc.), `ShaderMaterial`, `RawShaderMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial`, `CanvasTexture`, `VideoTexture`, `CompressedTexture`, `CubeTexture`, `AnimationMixer`, `AnimationClip`, `KeyframeTrack`, `Skeleton`, `SkinnedMesh`, `Bone`, morph targets.
 
-Access THREE members directly by name. Computed access is forbidden.
+No computed property access on `THREE`: `THREE['Box' + 'Geometry']` is rejected. Only direct access like `THREE.BoxGeometry`.
+
+No prototype access: `.constructor`, `.__proto__`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__` and `__lookupSetter__` are rejected as property names (so no `new obj.constructor()`); create every object with its own constructor, such as `new THREE.Mesh(geometry, material)`.
 
 ## Allowed globals (top-level code only)
 
@@ -84,11 +86,31 @@ Access THREE members directly by name. Computed access is forbidden.
 
 Plus any identifiers declared locally (`const`, `let`, `var`, function parameters).
 
+## Rendering context
+
+The runtime specifies the renderer build and camera, lighting, background and view
+options. Your module constructs the asset; the renderer controls that setup.
+Use the supplied renderer client to inspect candidates under recorded preview
+settings. The local browser viewer does not reproduce judging conditions.
+
+See [Rendering](README.md#rendering) for the preview and judging views.
+Three.js remains pinned to `three@0.183.2` (r183).
+
 ## Essential patterns
 
-- Model at natural scale. The wrapper performs the final uniform fit.
-- Use procedurally generated pixel data for textures. Set the texture update flag and supply UVs for mapped geometry.
-- Reuse geometry and materials. Use `InstancedMesh` for repeated elements.
+### Bounding box normalization
+
+Build geometry at natural scale. The wrapper performs the final uniform fit.
+
+### Procedural DataTexture
+
+Fill a `Uint8Array` with RGBA pixel data, pass it to `THREE.DataTexture`, set `colorSpace` to `THREE.SRGBColorSpace` for color maps and set `needsUpdate = true`.
+
+If a material uses a `DataTexture` via `map`, the geometry must have a `uv` attribute. Primitive geometries (`BoxGeometry`, `SphereGeometry`, etc.) provide UVs automatically; custom `BufferGeometry` does not.
+
+### Reuse geometry and materials
+
+Create a geometry or material once, reference it from multiple meshes. Reduces memory and keeps draw call count low. `InstancedMesh` is ideal for repeated elements (leaves, bricks, bolts).
 
 ## Failure codes
 
@@ -100,11 +122,11 @@ When validation fails, the error has the shape `{ stage, rule, detail }`. Common
 | `ASYNC_NOT_ALLOWED` | `async` function or Promise return |
 | `FORBIDDEN_IDENTIFIER` | Used `fetch`, `Date`, `window`, etc. |
 | `IDENTIFIER_NOT_ALLOWED` | Used an identifier not on the globals allowlist |
-| `FORBIDDEN_THREE_API` | Used a real Three.js API that is deliberately disallowed |
+| `FORBIDDEN_THREE_API` | Used a real Three.js API that is deliberately disallowed (such as `THREE.AnimationMixer`) |
 | `UNKNOWN_THREE_API` | Referenced `THREE.X` where X is not a real Three.js member (typo or hallucination) |
-| `THREE_ALIAS_FORBIDDEN` | Use THREE directly. Never alias the namespace or pass it under another name. |
+| `THREE_ALIAS_FORBIDDEN` | Rebound `THREE` to another name or let it escape through a function boundary. Covers aliasing (`const X = THREE`), spread (`{ ...THREE }`, `foo(...THREE)`), array / rest destructure (`const [a] = THREE`, `const { ...r } = THREE`), stash-in-container (`{ t: THREE }`, `[THREE]`), return-from-helper (`() => THREE`), passing `THREE` to a helper whose parameter is renamed / destructured / rest / defaulted (`use((t) => ...)`, `use(({X}) => ...)`, `use(...args)`, `use((t = THREE) => ...)`), passing `THREE` via method or dynamic dispatch (`f.call(null, THREE)`, `obj.method(THREE)`). Access members only as `THREE.X` or via named destructure (`const { Group } = THREE`); helpers that need `THREE` must declare the parameter with the exact name `THREE`. |
 | `THREE_AT_TOP_LEVEL` | Referenced `THREE` outside `generate()` body |
-| `COMPUTED_PROPERTY_ACCESS` | Computed THREE property access is prohibited. |
+| `COMPUTED_PROPERTY_ACCESS` | Used `THREE[expr]` instead of `THREE.Name` |
 | `LITERAL_BUDGET_EXCEEDED` | Total literal bytes > 50 KB |
 | `EXECUTION_THREW` | `generate()` threw an exception |
 | `INVALID_RETURN_TYPE` | Returned wrong type or null |
