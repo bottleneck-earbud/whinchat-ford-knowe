@@ -91,4 +91,8 @@ ACTIVE_PLAN = _replace(ACTIVE_PLAN, steps=tuple(_VPS))
 _LE = list(ACTIVE_PLAN.steps)
 assert len(_LE) == 14 and _LE[9].gate_views == 2 and not _LE[9].patch and _LE[5].rewrites[0][1] == 'max'
 ACTIVE_PLAN = _replace(ACTIVE_PLAN, full=tuple(_LE), steps=tuple(_LE[:6]) + (
-    _replace(_LE[9], rewrites=(("gpt-6.3-astra", "high"),), fallback=None, patch=True),) * 8)
+    _replace(_LE[9], rewrites=(("gpt-6.3-astra", "medium"),), fallback=None, patch=True),) * 8)
+
+
+ACTIVE_PLAN = _replace(ACTIVE_PLAN, draft_review=True)
+assert "gate" in ACTIVE_PLAN.steps[0].info
