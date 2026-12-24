@@ -206,6 +206,17 @@ def speed_repair(loops: list[tuple[str | None, int]], source: str) -> str:
     return SPEED_REPAIR.format(loops="\n".join(lines) if lines else "- (see the texture functions)", source=source)
 
 
+VERTEX_NOTE = """
+
+Vertex budget: a version of this module was rejected for {count:,} vertices. The limit is {limit:,} for the whole module,
+and the current module is close to it. Stay below {goal:,}: where you add geometry, take as many vertices away elsewhere by
+lowering segment counts, first in hidden, tiny or needlessly dense parts. Do not drop or flatten a visible part for this."""
+
+
+def vertex_note(count: int, limit: int, goal: int) -> str:
+    return VERTEX_NOTE.format(count=count, limit=limit, goal=goal)
+
+
 def vertex_repair(count: int, limit: int, goal: int, source: str) -> str:
     return VERTEX_REPAIR.format(count=count, limit=limit, goal=goal, cut=(100 * (count - goal) + count - 1) // count,
                                 source=source)
@@ -534,5 +545,14 @@ REWRITE_LINES = REWRITE_PATCH.replace(_SEARCH_FORMAT, _LINES_FORMAT, 1)
 assert REWRITE_LINES != REWRITE_PATCH and "SEARCH" not in REWRITE_LINES
 
 
+FIRST_MODULE_ONLY = ("Essential patterns", "Complete example", "Failure codes")
+
+
+def edit_rules(instructions: str) -> str:
+    """The rules without the sections that only help to write a first module; an edit starts from a module that already runs."""
+    head, *sections = instructions.split("\n## ")
+    return "\n## ".join([head, *(part for part in sections if not part.startswith(FIRST_MODULE_ONLY))])
+
+
 def lines_instructions(instructions: str) -> str:
-    return patch_instructions(instructions).replace("SEARCH/REPLACE edit blocks", "LINES/REPLACE edit blocks")
+    return edit_rules(patch_instructions(instructions)).replace("SEARCH/REPLACE edit blocks", "LINES/REPLACE edit blocks")
