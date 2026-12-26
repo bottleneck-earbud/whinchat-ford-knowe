@@ -103,17 +103,3 @@ ACTIVE_PLAN = _replace(ACTIVE_PLAN, full=tuple(_LE), steps=tuple(_LE[:5]) + (
 
 ACTIVE_PLAN = _replace(ACTIVE_PLAN, draft_review=True)
 assert "gate" in ACTIVE_PLAN.steps[0].info
-
-
-_LANDMARKS = (
-    " Before writing code, name the three to five largest visible parts in the photo and in the current front views."
-    " For each, compare its width and height relative to the whole object, its center relative to adjacent parts,"
-    " its tilt, and which part overlaps which. Identify the single largest mismatch in those relationships and fix"
-    " that part's geometry or position in this rewrite. Make the corrected relationship visible in the renders."
-    " Do not substitute tiny surface details for this correction; do not move or rebuild parts whose layout already"
-    " matches. Keep the existing colors, materials, text, openings and pose unless the photo clearly requires a change."
-)
-_LS = list(ACTIVE_PLAN.steps)
-assert _LS[0].focus == ('shapekc',)
-_LS[0] = _replace(_LS[0], nudge=_LS[0].nudge + _LANDMARKS)
-ACTIVE_PLAN = _replace(ACTIVE_PLAN, steps=tuple(_LS))
